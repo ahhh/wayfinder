@@ -1,0 +1,45 @@
+<a class="skip" href="#view">Skip to content</a>
+<header class="top no-print">
+  <a class="brand" href="#/classes" aria-label="Wayfinder home">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" class="m-ring"/><circle cx="20" cy="20" r="13.5" class="m-in"/><path d="M20 5l3.6 15L20 35l-3.6-15z" class="m-needle"/><path d="M20 5l3.6 15h-7.2z" class="m-north"/><circle cx="20" cy="20" r="2" class="m-pin"/></svg>
+    <span class="b-name">Wayfinder</span><span class="b-sub">a Pathfinder Second Edition character forge</span>
+  </a>
+  <nav class="top-nav" aria-label="Sections">
+    <a href="#/classes" data-sec="classes">Classes</a>
+    <a href="#/create" data-sec="create">Create</a>
+    <a href="#/roll" data-sec="roll">Roll</a>
+    <a href="#/saved" data-sec="saved">My characters <span id="roster-count" class="count"></span></a>
+  </nav>
+  <button type="button" class="theme" id="btn-theme" title="Switch light / dark">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span class="sr">Switch light or dark theme</span></button>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<footer class="foot no-print">
+  <p>Unofficial fan tool. Pathfinder is a trademark of Paizo Inc.; this site is not affiliated with or endorsed by Paizo. Rules text comes from Paizo publications under the ORC License (and OGL 1.0a for legacy material) by way of the <a href="https://github.com/foundryvtt/pf2e" target="_blank" rel="noopener">Foundry VTT PF2e system</a>, and is cross-checked against <a href="https://2e.aonprd.com" target="_blank" rel="noopener">Archives of Nethys</a>. Your characters stay in this browser.</p>
+  <p class="dim" id="build-info"></p>
+</footer>
+
+<div id="explain" class="explain" role="tooltip" hidden></div>
+
+<dialog id="ref-dialog" class="dlg ref" aria-label="Rules entry">
+  <div class="dlg-bar"><button type="button" class="link" id="ref-back" hidden>Back</button><span></span><button type="button" class="btn small" id="ref-close">Close</button></div>
+  <div id="ref-body" class="ref-body"></div>
+</dialog>
+
+<dialog id="pick-dialog" class="dlg pick" aria-labelledby="pick-title">
+  <div class="dlg-bar"><h2 id="pick-title"></h2><button type="button" class="btn small" id="pick-close">Close</button></div>
+  <div class="pick-tools"><input type="search" id="pick-q" aria-label="Search"><div id="pick-filters" class="pick-filters"></div></div>
+  <ul id="pick-list" class="pick-list"></ul>
+</dialog>
+
+<dialog id="io-dialog" class="dlg io" aria-labelledby="io-title">
+  <div class="dlg-bar"><h2 id="io-title">Export</h2><button type="button" class="btn small" id="io-close">Close</button></div>
+  <p class="small" id="io-note"></p>
+  <textarea id="io-text" spellcheck="false" rows="14"></textarea>
+  <div class="btn-row"><button type="button" class="btn" id="io-copy">Copy</button><button type="button" class="btn primary" id="io-load">Load</button></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="boot"><svg class="mark spin" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" class="m-ring"/><circle cx="20" cy="20" r="13.5" class="m-in"/><path d="M20 5l3.6 15L20 35l-3.6-15z" class="m-needle"/><path d="M20 5l3.6 15h-7.2z" class="m-north"/></svg><p>Unpacking the rules…</p></div>
