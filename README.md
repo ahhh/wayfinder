@@ -20,6 +20,7 @@ The architecture follows the same rule as `../dnd_encounter`:
 
 - A **build** stores only choices: boosts, skill picks, feats, gear, and so on. `derive()` (`src/js/20-rules.js`) computes every number. Each number carries its breakdown, so clicking AC, a save or a Strike shows where it comes from.
 - **`validate()`** (`src/js/40-validate.js`) checks legality without using the generator. It checks boost steps and the +4 cap, heritage/ancestry pairing, skill counts and duplicates, and rebuilds the rank at each skill increase's own level. It also checks feat slots and categories, prerequisites, the spell list and counts, the budget, rune levels, Bulk, and holy/unholy causes against the deity's sanctification.
+- **The level-1 audit** (`tools/test-level1.mjs`) re-checks generated 1st-level characters without the engine's helpers. It compares every class with a hand-transcribed table of published starting proficiencies, then recomputes each character's boosts, HP, AC, saves, Perception, class DC, skills, Strikes, feats, languages, spells, coins and Bulk from the raw data. Mutation tests break characters on purpose to prove it notices.
 - **The generator** (`src/js/55-generator.js`) only picks among legal options. Each part draws from its own named RNG stream, so rerolling feats leaves the name, boosts and gear bit-for-bit identical. The same seed and settings always reproduce the same character. It never picks a feat whose prerequisite it can't verify.
 - **Rule elements** from the source data are compiled into a small effect vocabulary that the engine interprets. This covers proficiency upgrades, flat modifiers, senses, speeds, grants, choices, and weapon-group masteries such as Fighter Weapon Mastery. Anything not understood is flagged "apply by hand" instead of guessed.
 
@@ -75,6 +76,7 @@ tools/
   crosscheck.py         Foundry vs AoN comparison -> crosscheck-report.md
   build.py              src/ + data/ -> index.html
   test.mjs, load.mjs    headless engine tests
+  test-level1.mjs       independent audit of generated level-1 characters
 ```
 
 ### Rebuilding
@@ -89,6 +91,7 @@ python3 -I tools/build_data.py
 python3 -I tools/crosscheck.py
 python3 -I tools/build.py     # regenerate index.html
 node tools/test.mjs           # 68 assertions, incl. 710 generated characters (quick: node tools/test.mjs quick)
+node tools/test-level1.mjs    # level-1 audit: ~2,270 generated characters re-checked against the starting rules (quick / verbose / dump)
 ```
 
 `index.html` and `data/` are committed, so none of this is needed just to use the app.

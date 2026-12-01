@@ -319,12 +319,14 @@ PF.WEAPON_GROUPS = ["axe", "bomb", "bow", "brawling", "club", "crossbow", "dart"
 PF._reconcileSkills = function (b, r, skillWeight) {
   const D = PF.D;
   for (let pass = 0; pass < 3; pass++) {
-    const sh = PF.derive({ ...b, skills: { ...b.skills, picks: [] } });
+    // what the character is trained in without any picks (skill increases left out, they need a trained skill first)
+    const sh = PF.derive({ ...b, skills: { ...b.skills, picks: [], increases: {} } });
     const need = PF.skillPickCount(b, { mods: sh.attrs }, sh.autoTrained);
     const auto = new Set(sh.autoTrained.trained);
-    let picks = (b.skills.picks || []).filter((k) => !auto.has(k));
+    const already = (k) => auto.has(k) || !!(sh.skills[k] && sh.skills[k].rank); // incl. training from feats
+    let picks = (b.skills.picks || []).filter((k) => !already(k));
     picks = PF.uniq(picks).slice(0, need);
-    const avail = Object.keys(D.skills).filter((k) => !auto.has(k) && !picks.includes(k) && !(sh.skills[k] && sh.skills[k].rank));
+    const avail = Object.keys(D.skills).filter((k) => !already(k) && !picks.includes(k));
     while (picks.length < need && avail.length) {
       const k = r.weighted(avail, skillWeight);
       picks.push(k);
@@ -351,14 +353,18 @@ PF._fillChoices = function (b, r, spec, skillWeight, prefixes, skipConfig = []) 
         const cls0 = D.cls[b.class];
         if (cls0 && cls0.subclasses.some((sc) => `cf:${sc.feature}` === s.key && sc.key === e.flag)) continue;
         let v;
+        // skills already chosen on this same source this pass (Natural Skill's two picks must differ)
+        const chosenHere = new Set(Object.values(b.choices[s.key] || {}).filter((x) => typeof x === "string"));
+        const freeSkill = (k) => !(sh.skills[k] && sh.skills[k].rank) && !chosenHere.has(k);
         if (e.options && e.options.length) {
           const opts = e.options.filter((o) => o.value !== null && o.value !== undefined);
-          const skillOpts = opts.filter((o) => D.skills[o.value] && !(sh.skills[o.value] && sh.skills[o.value].rank));
+          const skillOpts = opts.filter((o) => D.skills[o.value] && freeSkill(o.value));
           if (skillOpts.length) v = r.weighted(skillOpts, (o) => skillWeight(o.value)).value;
           else if (opts.length) v = r.pick(opts).value;
         } else if (e.config === "skills") {
-          const un = Object.keys(D.skills).filter((k) => !(sh.skills[k] && sh.skills[k].rank));
-          v = r.weighted(un.length ? un : Object.keys(D.skills), skillWeight);
+          let un = Object.keys(D.skills).filter(freeSkill);
+          if (!un.length) un = Object.keys(D.skills).filter((k) => !chosenHere.has(k));
+          v = r.weighted(un, skillWeight);
         } else if (e.config === "weaponGroups") {
           const main = (b.gear || []).map((g) => D.item[g.id]).find((it) => it && it.type === "weapon");
           v = main && main.w.group ? main.w.group : r.pick(PF.WEAPON_GROUPS);
@@ -388,7 +394,9 @@ PF._buyGear = function (b, r, spec, insp) {
   const gear = [];
   const budget = D.wealth[String(L)].lump * 100;
   let money = budget;
-  const buy = (it, extra = {}) => { if (!it) return null; const g = { id: it.id, qty: 1, ...extra }; gear.push(g); money -= it.price * (extra.qty && it.type !== "ammo" ? extra.qty : 1); return g; };
+  // ammunition is priced per bundle of 10 (as the sheet's wealth total counts it)
+  const cost = (it, qty = 1) => it.price * (it.type === "ammo" ? Math.ceil(qty / 10) : qty);
+  const buy = (it, extra = {}) => { if (!it) return null; const g = { id: it.id, qty: 1, ...extra }; gear.push(g); money -= cost(it, g.qty); return g; };
   const byName = (n) => D.items.find((i) => i.name === n);
 
   // armor: best AC we're trained to wear
@@ -455,7 +463,7 @@ PF._buyGear = function (b, r, spec, insp) {
     if (it.type !== "weapon" || !it.w.range || PF.weaponTrait(it.traits, "thrown")) continue;
     const ammo = it.w.group === "bow" ? "Arrows" : it.w.group === "crossbow" ? "Bolts" : it.w.group === "firearm" ? "Rounds (Pistol)" : it.w.group === "sling" ? "Sling Bullets" : null;
     const am = ammo && (byName(ammo) || D.items.find((i) => i.type === "ammo" && i.name.startsWith(ammo.split(" ")[0])));
-    if (am) buy(am, { qty: 20 });
+    if (am && cost(am, 20) <= money) buy(am, { qty: 20 });
   }
   // kit and tools
   for (const n of ["Backpack", "Bedroll", "Flint and Steel", "Rations", "Rope", "Torch", "Waterskin"]) {

@@ -82,6 +82,8 @@ PF.testPredicate = function (pred, ctx) {
       let m;
       if ((m = p.match(/^class:(.+)$/))) return ctx.classId === m[1];
       if ((m = p.match(/^feat:(.+)$/))) return ctx.featIds.has(m[1]);
+      // class features and subclass options (e.g. "feature:vindicator"); unknown when the context can't tell
+      if ((m = p.match(/^feature:(.+)$/))) return ctx.objIds ? ctx.objIds.has(m[1]) : null;
       if ((m = p.match(/^self:level:(\d+)$/))) return ctx.level >= +m[1];
       if ((m = p.match(/^(?:self:)?ancestry:(.+)$/))) return ctx.ancestryId === m[1];
       if ((m = p.match(/^(?:self:)?heritage:(.+)$/))) return ctx.heritageId === m[1];
@@ -164,6 +166,7 @@ PF.collectSources = function (b) {
   const ctx = { classId: b.class, ancestryId: b.ancestry, heritageId: b.heritage, level: L, featIds: new Set() };
   for (let depth = 0; depth < 4; depth++) {
     ctx.featIds = new Set(out.filter((s) => s.kind === "feat").map((s) => s.obj.id));
+    ctx.objIds = new Set(out.map((s) => s.obj.id));
     const before = out.length;
     for (const s of out.slice()) {
       for (const e of s.fx) {
@@ -216,46 +219,76 @@ PF.featSlots = function (b) {
 /** Training granted automatically, before the player's own picks. */
 PF.autoTraining = function (b, sources) {
   const D = PF.D, cls = D.cls[b.class], bg = D.bg[b.background];
-  const trained = [], log = {};
-  const grant = (k, why) => {
+  const trained = [], log = {}, by = {};
+  // Overlapping training at 1st level:
+  //  - training from your class (class, subclass, class feature, deity skill) that you already have
+  //    becomes a skill of your choice (Player Core);
+  //  - a feat or heritage gives a replacement only when its text says so ("...a skill of your choice");
+  //  - background vs. a feat/heritage without that clause isn't covered by a rule; we keep the long-standing
+  //    generous reading and give the replacement.
+  let dup = 0;
+  const grant = (k, why, kind) => {
     if (!k) return;
-    if (trained.includes(k)) { (log[k] = log[k] || []).push(`${why} (duplicate)`); trained.dup = (trained.dup || 0) + 1; return; }
-    trained.push(k); (log[k] = log[k] || []).push(why);
+    if (trained.includes(k)) {
+      const all = [...by[k], kind];
+      const owed = all.includes("class") || all.includes("clause") || all.includes("background");
+      if (owed) dup++;
+      (log[k] = log[k] || []).push(`${why} (${owed ? "duplicate: pick another skill" : "already trained"})`);
+      by[k].push(kind);
+      return;
+    }
+    trained.push(k); (log[k] = log[k] || []).push(why); by[k] = [kind];
   };
   if (cls) {
-    for (const s of cls.skills.fixed) grant(s, cls.name);
-    if (cls.skills.lore) grant(PF.loreKey(cls.skills.lore), cls.name);
+    for (const s of cls.skills.fixed) grant(s, cls.name, "class");
+    if (cls.skills.lore) grant(PF.loreKey(cls.skills.lore), cls.name, "class");
     // deity skill for cleric / champion and other deity-bound classes
     const dsc = cls.subclasses.find((s) => s.deity);
     if (dsc && b.sub.deity && D.deity[b.sub.deity]) {
       const ds = D.deity[b.sub.deity].skill;
       const pick = ds.length > 1 ? ((b.choices["deity"] || {}).skill || ds[0]) : ds[0];
-      if (pick) grant(pick, `${D.deity[b.sub.deity].name} (deity skill)`);
+      if (pick) grant(pick, `${D.deity[b.sub.deity].name} (deity skill)`, "class");
     }
   }
   if (bg) {
-    for (const s of bg.skills) grant(s, `${bg.name} background`);
-    for (const l of bg.lore) grant(PF.loreKey(l), `${bg.name} background`);
+    for (const s of bg.skills) grant(s, `${bg.name} background`, "background");
+    for (const l of bg.lore) grant(PF.loreKey(l), `${bg.name} background`, "background");
   }
-  // rank-1 grants from rule elements (class choice, subclass, heritage, background choice...)
+  // rank-1 grants from rule elements (class choice, subclass, heritage, background choice, 1st-level feats...)
   const ctx = PF._predCtx(b, sources);
+  const REPLACES = /skill of your choice|another skill|different skill|instead become trained/i;
   for (const s of sources) {
-    if (s.kind === "feat" || s.kind === "class" && false) continue; // feats handled with level ordering in ranks()
+    if (s.kind === "feat" && s.level > 1) continue; // later feats are applied in level order by derive()
+    const kind = ["class", "subclass", "feature"].includes(s.kind) ? "class" : s.kind === "background" ? "background"
+      : REPLACES.test(s.obj.desc || "") ? "clause" : "plain";
     for (const e of s.fx) {
+      if (e.t === "rank" && e.stat === "@choice") {
+        // a rank routed through a choice whose answer is a skill (e.g. mastermind's "skill:nature")
+        const v = (b.choices[s.key] || {})[e.choice];
+        if (typeof v === "string" && v.startsWith("skill:") && PF.evalExpr(e.value, { level: b.level }) === 1 && D.skills[v.slice(6)]) grant(v.slice(6), s.name, kind);
+        continue;
+      }
+      if (e.t === "choice" && e.options && e.options.some((o) => o.value && typeof o.value === "object" && o.value.skill)) {
+        // an option that carries a skill: a dragon eidolon's or draconic bloodline's tradition skill
+        const v = (b.choices[s.key] || {})[e.flag];
+        if (v && v.skill && D.skills[v.skill]) grant(v.skill, s.name, kind);
+        continue;
+      }
       if (e.t !== "rank" || !e.stat.startsWith("skill:")) continue;
       if (e.pred && !PF.testPredicate(e.pred, ctx)) continue;
       const v = PF.evalExpr(e.value, { level: b.level });
       if (v !== 1) continue;
       const k = PF._resolveSkill(b, s, e);
-      if (k) grant(k, s.origin === s.name ? s.name : `${s.name}`);
+      if (k) grant(k, s.name, kind);
     }
   }
-  return { trained, dup: trained.dup || 0, log };
+  return { trained, dup, log };
 };
 
 PF._predCtx = (b, sources) => ({
   classId: b.class, ancestryId: b.ancestry, heritageId: b.heritage, level: b.level,
   featIds: new Set(sources.filter((s) => s.kind === "feat").map((s) => s.obj.id)),
+  objIds: new Set(sources.map((s) => s.obj.id)),
 });
 
 PF._resolveSkill = function (b, s, e) {
@@ -648,6 +681,15 @@ PF.deriveSpellcasting = function (b, sh, rank, pb) {
   let trad = tbl.tradition;
   if (!trad) {
     for (const s of sh.sources) if (s.kind === "subclass" && s.obj.meta && s.obj.meta.tradition) trad = s.obj.meta.tradition;
+    // a tradition picked on the subclass itself (a dragon eidolon's, a draconic bloodline's dragon) wins
+    for (const s of sh.sources) {
+      if (s.kind !== "subclass") continue;
+      for (const e of s.fx) {
+        if (e.t !== "choice" || !e.options || !e.options.some((o) => o.value && typeof o.value === "object" && o.value.tradition)) continue;
+        const v = (b.choices[s.key] || {})[e.flag];
+        if (v && PF.TRADITIONS.includes(v.tradition)) trad = v.tradition;
+      }
+    }
     trad = trad || b.tradition || null;
   }
   const attr = tbl.attr || sh.keyAttr;
