@@ -31,6 +31,7 @@ PF.rollSpecFromParams = function (p) {
 };
 
 PF.rollLink = function (spec) {
+  if (spec.mode === "loot") return "#/roll?mode=loot";
   const q = new URLSearchParams();
   q.set("mode", spec.mode);
   if (spec.mode === "pc") {
@@ -57,13 +58,15 @@ PF.viewRoll = function (root, params) {
   root.innerHTML = `<div class="roller">
     <aside class="roll-ctl" aria-label="Generator settings">
       <h1 class="page-h">Roll</h1>
-      <div class="seg mode" id="r-mode"><label><input type="radio" name="mode" value="pc" ${spec.mode === "pc" ? "checked" : ""}><span>Character or NPC</span></label><label><input type="radio" name="mode" value="npc" ${spec.mode === "npc" ? "checked" : ""}><span>NPC Core stat block</span></label></div>
+      <div class="seg mode" id="r-mode"><label><input type="radio" name="mode" value="pc" ${spec.mode === "pc" ? "checked" : ""}><span>Character or NPC</span></label><label><input type="radio" name="mode" value="npc" ${spec.mode === "npc" ? "checked" : ""}><span>NPC Core</span></label><label><input type="radio" name="mode" value="loot" ${spec.mode === "loot" ? "checked" : ""}><span>Loot</span></label></div>
       <form id="r-form"></form>
     </aside>
     <section class="roll-out" id="r-out" aria-live="polite"></section>
   </div>`;
   PF.$("#r-mode").onchange = (e) => { spec.mode = e.target.value; PF.saveRollSpec(spec); PF.viewRoll(root, new URLSearchParams(PF.rollLink(spec).split("?")[1])); };
-  if (spec.mode === "pc") PF.rollPcForm(spec); else PF.rollNpcForm(spec);
+  if (spec.mode === "pc") PF.rollPcForm(spec);
+  else if (spec.mode === "loot") PF.rollLootForm(params);
+  else PF.rollNpcForm(spec);
 };
 
 PF.saveRollSpec = (spec) => { const { rerolls, npcPick, ...rest } = spec; PF.store.set("roll", rest); };

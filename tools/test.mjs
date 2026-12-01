@@ -183,5 +183,57 @@ section("markdown export");
   ok(md.startsWith(`# ${g.build.name}`) && /\*\*HP\*\* \d+/.test(md) && /ORC/.test(md), "markdown has name, stats and attribution");
 }
 
+section("loot: rune rules, prices, tiers and curses");
+{
+  const all = ["mundane", "magic", "rare", "legendary"];
+  const a = PF.rollHoard({ seed: "loot-det", level: 12, kind: "any", tiers: all, curse: "some", rarity: "any", count: 5 });
+  const b = PF.rollHoard({ seed: "loot-det", level: 12, kind: "any", tiers: all, curse: "some", rarity: "any", count: 5 });
+  eq(a.map((x) => [x.name, x.price, x.curse && x.curse.id]), b.map((x) => [x.name, x.price, x.curse && x.curse.id]), "same seed, same hoard");
+  const base = PF.rollLoot({ seed: "iso", level: 15, kind: "weapon", tiers: ["rare"], curse: "always", rarity: "common" });
+  const rn = PF.rollLoot({ seed: "iso", level: 15, kind: "weapon", tiers: ["rare"], curse: "always", rarity: "common", rerolls: { name: 1 } });
+  eq([rn.formal, rn.price, rn.curse.id], [base.formal, base.price, base.curse.id], "rerolling the name leaves runes, price and curse alone");
+
+  const RANK = PF.RARITY_RANK;
+  let n = 0, bad = [];
+  const seen = { tier: new Set(), curse: new Set(), published: 0 };
+  for (let level = 0; level <= 20; level++) for (const kind of ["weapon", "armor"]) for (const rarity of ["common", "uncommon", "any"]) for (let s = 0; s < 12; s++) {
+    const it = PF.rollLoot({ seed: `sweep-${s}`, level, kind, tiers: all, curse: s % 2 ? "always" : "off", rarity });
+    n++;
+    const fail = (m) => bad.push(`${it.seed} L${level} ${kind} ${it.name}: ${m}`);
+    if (it.failure) { fail(it.failure); continue; }
+    seen.tier.add(it.tier);
+    if (it.kind !== kind) fail("wrong kind");
+    if (it.level > level) fail(`item level ${it.level} above ${level}`);
+    if (RANK[it.rarity] > PF.LOOT_RARITY_MAX[rarity]) fail(`rarity ${it.rarity} not allowed`);
+    if (s % 2 ? !it.curse : it.curse) fail("curse setting not respected");
+    if (it.curse) { seen.curse.add(it.curse.id || "published"); if (it.curse.published) seen.published++; if (!it.traits.includes("cursed")) fail("cursed item lacks the cursed trait"); }
+    if (it.tier === "legendary") { if (it.price !== it.item.price) fail("specific item price changed"); continue; }
+    const props = it.runes.filter((r) => !r.fundamental);
+    if (props.length > (it.fundamentals.potency || 0)) fail(`${props.length} property runes on +${it.fundamentals.potency}`);
+    if (it.tier === "magic" && (props.length || !it.runes.length)) fail("magic tier must have fundamental runes only");
+    if (it.tier === "rare" && !props.length) fail("rare tier without a property rune");
+    if (it.tier === "mundane" && it.runes.length) fail("mundane item with runes");
+    const fam = props.map((r) => PF.runeFamily(PF.D.item[r.id]));
+    if (new Set(fam).size !== fam.length) fail("two runes of one family");
+    if (fam.includes("Holy") && fam.includes("Unholy")) fail("holy and unholy together");
+    for (const r of props) if (!PF.runeFits(PF.D.item[r.id], it.baseItem)) fail(`${r.name} can't go on ${it.baseItem.name}`);
+    eq(it.price, it.baseItem.price + it.runes.reduce((t, r) => t + PF.D.item[r.id].price, 0), `${it.name}: price is base + runes`);
+    eq(it.level, Math.max(it.baseItem.level, ...it.runes.map((r) => PF.D.item[r.id].level)), `${it.name}: level is the highest component`);
+  }
+  eq(bad.slice(0, 5), [], `${n} loot rolls follow the rune rules`);
+  eq([...seen.tier].sort(), all.slice().sort(), "every quality tier reachable");
+  ok(seen.curse.size >= 12 && seen.published > 0, `curse variety (${seen.curse.size} kinds, ${seen.published} published cursed items)`);
+
+  // spot checks of rune usage restrictions
+  const I = PF.D.item;
+  ok(!PF.runeFits(I["vorpal"], I["warhammer"]) && PF.runeFits(I["vorpal"], I["longsword"]), "vorpal needs a slashing melee weapon");
+  ok(!PF.runeFits(I["shifting"], I["longbow"]) && PF.runeFits(I["flaming"], I["longbow"]), "melee-only runes stay off bows");
+  ok(PF.runeFits(I["returning"], I["dagger"]) && !PF.runeFits(I["returning"], I["longsword"]), "returning needs the thrown trait");
+  ok(PF.runeFits(I["fortification"], I["full-plate"]) && !PF.runeFits(I["fortification"], I["leather-armor"]), "fortification needs medium or heavy armor");
+  eq(PF.rollLoot({ seed: "x", level: 1, kind: "weapon", tiers: ["rare"], curse: "off", rarity: "common" }).failure !== undefined, true, "no rare weapon below level 3: reported, not faked");
+  const md = PF.lootMarkdown([base]);
+  ok(md.startsWith(`## ${base.name}`) && /Curse \(GM only\)/.test(md) && /counteracting a \d+(st|nd|rd|th)-rank curse/.test(md), "loot markdown has name and curse");
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) { for (const f of failures.slice(0, 40)) console.log("  ✗ " + f); process.exit(1); }

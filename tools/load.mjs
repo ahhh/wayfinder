@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-export const ENGINE_FILES = ["00-core.js", "10-data.js", "20-rules.js", "30-prereq.js", "40-validate.js", "50-names.js", "55-generator.js", "60-sheet.js"];
+export const ENGINE_FILES = ["00-core.js", "10-data.js", "20-rules.js", "30-prereq.js", "40-validate.js", "50-names.js", "55-generator.js", "57-loot.js", "60-sheet.js"];
 
 export function loadEngine() {
   const ctx = { console, Math, JSON, Date, Set, Map, Object, Array, String, Number, Boolean, RegExp, Error };

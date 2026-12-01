@@ -428,6 +428,27 @@ details > summary { color: var(--ink-2); margin: var(--s2) 0; }
 .npc-matches li { padding: 1px 0; break-inside: avoid; }
 .npc-matches .link { text-align: left; }
 .npc-matches small { color: var(--ink-3); }
+
+/* ── loot ────────────────────────────────────────────────────── */
+.loot-list { display: grid; gap: var(--s4); }
+.loot-tiers { border: 0; padding: 0; }
+.loot-tiers legend { font-size: .88rem; font-weight: 500; color: var(--ink-2); padding: 0; margin-bottom: 3px; }
+.loot-tiers small { margin-top: 4px; }
+.statblock.loot { --tier: var(--ink-3); border-top: 4px solid var(--tier); }
+.loot.t-magic, .chip.t-magic { --tier: var(--focus); }
+.loot.t-rare, .chip.t-rare { --tier: var(--brass); }
+.loot.t-legendary, .chip.t-legendary { --tier: var(--amber); }
+.loot .sb-lv { color: var(--tier); }
+.loot-tiers .chip input:checked + span { background: var(--tier, var(--ink)); border-color: var(--tier, var(--ink)); }
+.loot-formal { font-style: italic; color: var(--ink-2); margin-bottom: var(--s2) !important; }
+.loot .rich { font-size: .95rem; }
+.loot-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); }
+.loot-foot .src { font-size: .8rem; color: var(--ink-3); }
+.statblock.loot.cursed { box-shadow: var(--shadow), inset 4px 0 0 var(--wax); }
+.curse { margin-top: var(--s3); border: 1px dashed var(--wax); border-radius: var(--r-sm); padding: var(--s2) var(--s3); }
+.curse summary { cursor: pointer; color: var(--wax); font-weight: 700; }
+.curse[open] { background: color-mix(in srgb, var(--wax) 7%, transparent); }
+.curse[open] summary { margin-bottom: var(--s2); }
 .statblock { background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--r-md); padding: var(--s5); box-shadow: var(--shadow); max-width: 760px; }
 .statblock p { margin: 0 0 4px; line-height: 1.45; }
 .statblock hr { border: 0; border-top: 1px solid var(--ink); margin: var(--s2) 0; }

@@ -6,7 +6,7 @@ A single-file, local-first tool for **Pathfinder 2e (Remaster)** with three jobs
 |---|---|
 | **Classes** | Browse all 29 classes: how each plays, starting proficiencies, a level 1–20 table (features, proficiency changes computed by the rules engine, and AoN's own table beside it), every subclass option, every class feat, and spell slots for casters. Each page has **Build** and **Roll** buttons. |
 | **Create** | A step-by-step builder for levels 1–20: ancestry & heritage → background → class & subclass → attribute boosts → skills & languages → feats → spells → equipment → personality → sheet. A live checklist says what's illegal or still open. |
-| **Roll** | Seeded random characters and NPCs built with the full player rules (pick level, class, ancestry, occupation, rarity, party size), with per-section rerolls and permalinks. Or a ready-made **NPC Core** stat block (277 NPCs) with the elite/weak adjustment applied. |
+| **Roll** | Seeded random characters and NPCs built with the full player rules (pick level, class, ancestry, occupation, rarity, party size), with per-section rerolls and permalinks. Or a ready-made **NPC Core** stat block (277 NPCs) with the elite/weak adjustment applied. Or **Loot**: random weapons and armor (see below). |
 
 Open [`index.html`](index.html) in a browser. That's the whole install: no server, no account, nothing leaves the browser. Characters save to `localStorage`, export as JSON or Markdown, and print as an ink-on-paper sheet.
 
@@ -42,6 +42,21 @@ The architecture follows the same rule as `../dnd_encounter`:
 
 The reference file says the magus keeps only its two highest ranks of slots. That's the legacy rule. AoN's Remaster magus table gives two slots in every rank, and the app follows AoN.
 
+## Loot generator
+
+**Roll → Loot** makes random weapons and armor, in the spirit of `../bork_items` and `../souls-dnd-items`, but built from the real item data:
+
+| Quality | What you get |
+|---|---|
+| **Mundane** | A base weapon or armor (273 weapons, 37 armors) |
+| **Magic** | Fundamental runes only (potency, striking or resilient), the best the item level allows, sometimes one grade lower |
+| **Rare** | Fundamentals plus 1 to *potency* property runes, with a generated name ("Rime Fang") over the rules name ("+2 greater striking frost longsword") |
+| **Legendary** | A published specific magic weapon or armor (Frost Brand, Holy Avenger…) |
+
+Toggle any mix of tiers, choose weapons, armor or both, an item-level cap (0–20), the rarity allowed, and 1/3/5/10 items. Price is the base price plus each rune's own price. Item level is the highest component, and rarity is the rarest. Rune restrictions are enforced: melee-only, slashing-only, thrown, bludgeoning, holy xor unholy, light/heavy/metal armor, and one rune per family. "Quality" here is a Diablo-style layer; every item still shows its real Pathfinder rarity trait.
+
+**Curses** (Off / Sometimes / Always): a legendary roll may come out as one of the 17 published cursed weapons and armors (Meloth's Lifedrinker, Medusa Armor…). Every other curse comes from a **homebrew** table of 22 curses written in Remaster terms: conditions, level-based DCs from the GM Core table, and a counteract rank of half the item level. They're labelled homebrew on the card. Curses sit behind a collapsed "GM eyes only" panel so the screen can face the table. Each item has its own seed and named streams, so you can reroll its base item, runes, curse or name separately, and links reproduce the hoard exactly.
+
 ## Known gaps and judgement calls
 
 - **Situational modifiers aren't applied**: rage damage, conditional bonuses and the like. The sheet lists them under "situational modifiers" so you can see they exist.
@@ -67,6 +82,7 @@ src/js/
   40-validate.js        independent legality check
   50-names.js           original name & personality tables, NPC occupations
   55-generator.js       seeded random builds, gear buying, NPC Core picking/adjusting
+  57-loot.js            seeded random weapons & armor: quality tiers, runes, curses
   60-sheet.js           sheet / stat block HTML and Markdown
   70-ui.js … 90-app.js  UI: browser, creator, roller, saved characters, routing
 data/                   compiled JSON (core, feats, spells, items, npcs)
